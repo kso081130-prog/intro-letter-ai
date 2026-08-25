@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "intro-letter-ai:api-key";
 
@@ -9,17 +9,21 @@ interface ApiKeyInputProps {
 }
 
 export function ApiKeyInput({ onChange }: ApiKeyInputProps) {
-  const [apiKey, setApiKey] = useState("");
+  // Read the stored key in a lazy initializer rather than an effect, so the
+  // restored value is present on the first render (and no setState runs inside
+  // an effect body).
+  const [apiKey, setApiKey] = useState(() =>
+    typeof window !== "undefined" ? window.localStorage.getItem(STORAGE_KEY) ?? "" : ""
+  );
   const [showGuide, setShowGuide] = useState(false);
+  const notifiedRef = useRef(false);
 
+  // The parent still needs the restored key once, on mount.
   useEffect(() => {
-    const stored = window.localStorage.getItem(STORAGE_KEY) ?? "";
-    if (stored) {
-      setApiKey(stored);
-      onChange(stored);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (notifiedRef.current) return;
+    notifiedRef.current = true;
+    if (apiKey) onChange(apiKey);
+  }, [apiKey, onChange]);
 
   function handleChange(value: string) {
     setApiKey(value);

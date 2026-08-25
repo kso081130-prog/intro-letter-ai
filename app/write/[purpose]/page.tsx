@@ -42,37 +42,62 @@ export default function WritePage({ params }: { params: RouteParams | Promise<Ro
     }))
   );
   const [results, setResults] = useState<Record<string, SectionResult>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [generatingId, setGeneratingId] = useState<string | null>(null);
+  // Guards the autosave effect: until the saved draft has been loaded (or the
+  // load has definitively failed), saving would overwrite it with empty state.
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     const sessionId = getSessionId();
-    loadDraft(sessionId, purpose).then((draft) => {
-      if (!draft) return;
-      setBasicInfo(draft.form_data.basicInfo);
-      setSections(draft.form_data.sections);
-      const resultMap: Record<string, SectionResult> = {};
-      for (const result of draft.results) {
-        resultMap[result.id] = result;
-      }
-      setResults(resultMap);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    loadDraft(sessionId, purpose)
+      .then((draft) => {
+        if (!draft) return;
+        setBasicInfo(draft.form_data.basicInfo);
+        setSections(draft.form_data.sections);
+        const resultMap: Record<string, SectionResult> = {};
+        for (const result of draft.results) {
+          resultMap[result.id] = result;
+        }
+        setResults(resultMap);
+      })
+      .catch((error) => {
+        console.error("저장된 초안을 불러오지 못했습니다.", error);
+      })
+      .finally(() => {
+        // Either way the user can keep working and save fresh state.
+        setHydrated(true);
+      });
   }, [purpose]);
 
   useEffect(() => {
+    if (!hydrated) return;
     const sessionId = getSessionId();
     const timeout = setTimeout(() => {
       saveDraft(sessionId, purpose, { basicInfo, sections }, Object.values(results));
     }, 800);
     return () => clearTimeout(timeout);
-  }, [purpose, basicInfo, sections, results]);
+  }, [hydrated, purpose, basicInfo, sections, results]);
 
   function updateSection(id: string, patch: Partial<SectionInput>) {
     setSections((previous) => previous.map((section) => (section.id === id ? { ...section, ...patch } : section)));
   }
 
   function addCustomQuestion(label: string, charLimit: number) {
-    setSections((previous) => [...previous, { id: `custom-${Date.now()}`, label, charLimit, memo: "" }]);
+    setSections((previous) => [...previous, { id: crypto.randomUUID(), label, charLimit, memo: "" }]);
+  }
+
+  function clearError(id: string) {
+    setErrors((previous) => {
+      if (!(id in previous)) return previous;
+      const next = { ...previous };
+      delete next[id];
+      return next;
+    });
+  }
+
+  function toMessage(error: unknown): string {
+    return error instanceof Error && error.message ? error.message : "생성에 실패했습니다. 잠시 후 다시 시도해주세요.";
   }
 
   async function handleGenerate(id: string) {
@@ -91,6 +116,9 @@ export default function WritePage({ params }: { params: RouteParams | Promise<Ro
         ...previous,
         [id]: { id, label: section.label, text: data.text, confirmed: false },
       }));
+      clearError(id);
+    } catch (error) {
+      setErrors((previous) => ({ ...previous, [id]: toMessage(error) }));
     } finally {
       setGeneratingId(null);
     }
@@ -100,21 +128,26 @@ export default function WritePage({ params }: { params: RouteParams | Promise<Ro
     const section = sections.find((item) => item.id === id);
     const previous = results[id];
     if (!section || !previous) return;
-    const response = await fetch("/api/refine", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        purpose,
-        basicInfo,
-        section: { id: section.id, label: section.label, charLimit: section.charLimit },
-        previousText: previous.text,
-        followUpAnswer,
-        apiKey,
-      }),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error);
-    setResults((current) => ({ ...current, [id]: { id, label: section.label, text: data.text, confirmed: false } }));
+    try {
+      const response = await fetch("/api/refine", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          purpose,
+          basicInfo,
+          section: { id: section.id, label: section.label, charLimit: section.charLimit },
+          previousText: previous.text,
+          followUpAnswer,
+          apiKey,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      setResults((current) => ({ ...current, [id]: { id, label: section.label, text: data.text, confirmed: false } }));
+      clearError(id);
+    } catch (error) {
+      setErrors((current) => ({ ...current, [id]: toMessage(error) }));
+    }
   }
 
   function toggleConfirm(id: string) {
@@ -163,6 +196,7 @@ export default function WritePage({ params }: { params: RouteParams | Promise<Ro
             onCharLimitChange={(id, charLimit) => updateSection(id, { charLimit })}
             onGenerate={handleGenerate}
             result={results[section.id]}
+            error={errors[section.id]}
             generating={generatingId === section.id}
             onConfirmToggle={toggleConfirm}
             onRefine={handleRefine}

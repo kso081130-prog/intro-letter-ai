@@ -2,20 +2,23 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const upsertMock = vi.fn();
 const maybeSingleMock = vi.fn();
+const getSupabaseMock = vi.fn();
 
-vi.mock("./client", () => ({
-  supabase: {
-    from: vi.fn(() => ({
-      upsert: upsertMock,
-      select: vi.fn(() => ({
+const supabaseStub = {
+  from: vi.fn(() => ({
+    upsert: upsertMock,
+    select: vi.fn(() => ({
+      eq: vi.fn(() => ({
         eq: vi.fn(() => ({
-          eq: vi.fn(() => ({
-            maybeSingle: maybeSingleMock,
-          })),
+          maybeSingle: maybeSingleMock,
         })),
       })),
     })),
-  },
+  })),
+};
+
+vi.mock("./client", () => ({
+  getSupabase: () => getSupabaseMock(),
 }));
 
 import { saveDraft, loadDraft } from "./drafts";
@@ -24,6 +27,11 @@ const formData = {
   basicInfo: { name: "김시온", ageOrGrade: "만 17세", targetRole: "프론트엔드" },
   sections: [{ id: "motivation", label: "지원동기", charLimit: 500, memo: "메모" }],
 };
+
+beforeEach(() => {
+  getSupabaseMock.mockReset();
+  getSupabaseMock.mockReturnValue(supabaseStub);
+});
 
 describe("saveDraft", () => {
   beforeEach(() => {
@@ -43,6 +51,12 @@ describe("saveDraft", () => {
     upsertMock.mockResolvedValue({ error: new Error("db down") });
     await expect(saveDraft("session-1", "job", formData, [])).rejects.toThrow("db down");
   });
+
+  it("no-ops without throwing when Supabase is not configured", async () => {
+    getSupabaseMock.mockReturnValue(null);
+    await expect(saveDraft("session-1", "job", formData, [])).resolves.toBeUndefined();
+    expect(upsertMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("loadDraft", () => {
@@ -59,5 +73,11 @@ describe("loadDraft", () => {
   it("returns null when not found", async () => {
     maybeSingleMock.mockResolvedValue({ data: null, error: null });
     await expect(loadDraft("session-1", "job")).resolves.toBeNull();
+  });
+
+  it("returns null when Supabase is not configured", async () => {
+    getSupabaseMock.mockReturnValue(null);
+    await expect(loadDraft("session-1", "job")).resolves.toBeNull();
+    expect(maybeSingleMock).not.toHaveBeenCalled();
   });
 });

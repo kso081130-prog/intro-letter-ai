@@ -1,4 +1,4 @@
-import { supabase } from "./client";
+import { getSupabase } from "./client";
 import { Purpose, BasicInfo, SectionInput, SectionResult } from "@/types";
 
 export interface DraftFormData {
@@ -21,6 +21,10 @@ export async function saveDraft(
   formData: DraftFormData,
   results: SectionResult[]
 ): Promise<void> {
+  const supabase = getSupabase();
+  // Supabase not configured — draft persistence is optional, so no-op.
+  if (!supabase) return;
+
   const { error } = await supabase.from("drafts").upsert(
     {
       session_id: sessionId,
@@ -35,6 +39,10 @@ export async function saveDraft(
 }
 
 export async function loadDraft(sessionId: string, purpose: Purpose): Promise<DraftRow | null> {
+  const supabase = getSupabase();
+  // Supabase not configured — behave as if no draft had been saved.
+  if (!supabase) return null;
+
   const { data, error } = await supabase
     .from("drafts")
     .select("*")

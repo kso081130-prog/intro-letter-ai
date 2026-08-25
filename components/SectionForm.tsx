@@ -10,6 +10,7 @@ interface SectionFormProps {
   onCharLimitChange: (id: string, charLimit: number) => void;
   onGenerate: (id: string) => void;
   result?: SectionResult;
+  error?: string;
   generating: boolean;
   onConfirmToggle: (id: string) => void;
   onRefine: (id: string, followUpAnswer: string) => Promise<void>;
@@ -21,6 +22,7 @@ export function SectionForm({
   onCharLimitChange,
   onGenerate,
   result,
+  error,
   generating,
   onConfirmToggle,
   onRefine,
@@ -57,9 +59,19 @@ export function SectionForm({
         {generating ? "생성 중..." : "AI로 완성하기"}
       </button>
 
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-red-600">
+          {error}
+        </p>
+      )}
+
       {result && (
         <>
-          <ResultSection result={result} onConfirmToggle={() => onConfirmToggle(section.id)} />
+          <ResultSection
+            result={result}
+            targetCharLimit={section.charLimit}
+            onConfirmToggle={() => onConfirmToggle(section.id)}
+          />
           <RefineChat onSubmit={(answer) => onRefine(section.id, answer)} />
         </>
       )}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buildRefinePrompt } from "@/lib/prompts";
-import { callClaude, AnthropicApiError } from "@/lib/anthropic";
+import { callClaude, AnthropicApiError, maxTokensForCharLimit, TRUNCATION_NOTICE } from "@/lib/anthropic";
+import { trimToCharLimit } from "@/lib/text";
 import { RefineRequestBody } from "@/types";
 
 export async function POST(request: NextRequest) {
@@ -21,8 +22,9 @@ export async function POST(request: NextRequest) {
   });
 
   try {
-    const result = await callClaude(apiKey, prompt);
-    return NextResponse.json({ text: result.text });
+    const result = await callClaude(apiKey, prompt, maxTokensForCharLimit(section.charLimit));
+    const text = trimToCharLimit(result.text, section.charLimit) + (result.truncated ? TRUNCATION_NOTICE : "");
+    return NextResponse.json({ text });
   } catch (error) {
     if (error instanceof AnthropicApiError) {
       return NextResponse.json({ error: "AI 생성에 실패했습니다. API 키를 확인해주세요." }, { status: 502 });

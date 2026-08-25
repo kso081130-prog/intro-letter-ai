@@ -16,6 +16,9 @@ export function RefineChat({ onSubmit }: RefineChatProps) {
     try {
       await onSubmit(answer);
       setAnswer("");
+    } catch {
+      // The parent owns error display (see the section's error line); keep the
+      // typed answer so the user can retry instead of retyping it.
     } finally {
       setSubmitting(false);
     }
