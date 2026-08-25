@@ -54,7 +54,7 @@ export function SectionForm({
         type="button"
         disabled={generating || !section.memo.trim()}
         onClick={() => onGenerate(section.id)}
-        className="mt-2 rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-40"
+        className="mt-2 min-h-11 rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-40"
       >
         {generating ? "생성 중..." : "AI로 완성하기"}
       </button>

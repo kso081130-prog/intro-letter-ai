@@ -31,13 +31,13 @@ export function RefineChat({ onSubmit }: RefineChatProps) {
         value={answer}
         onChange={(event) => setAnswer(event.target.value)}
         placeholder="더 구체적으로 알려주면 다시 다듬어드려요"
-        className="flex-1 rounded border border-gray-300 px-2 py-1 text-sm"
+        className="min-h-11 flex-1 rounded border border-gray-300 px-2 py-1 text-sm"
       />
       <button
         type="button"
         disabled={submitting || !answer.trim()}
         onClick={handleSubmit}
-        className="rounded bg-gray-800 px-3 py-1 text-sm text-white disabled:opacity-40"
+        className="min-h-11 rounded bg-gray-800 px-3 py-1 text-sm text-white disabled:opacity-40"
       >
         {submitting ? "..." : "다듬기"}
       </button>

@@ -40,7 +40,11 @@ export function CustomQuestionForm({ onAdd }: CustomQuestionFormProps) {
           className="mt-1 w-20 rounded border border-gray-300 px-2 py-1 text-sm"
         />
       </div>
-      <button type="button" onClick={handleAdd} className="rounded bg-black px-3 py-1.5 text-sm text-white">
+      <button
+        type="button"
+        onClick={handleAdd}
+        className="min-h-11 rounded bg-black px-3 py-1.5 text-sm text-white"
+      >
         문항 추가
       </button>
     </div>
